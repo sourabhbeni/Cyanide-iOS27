@@ -4893,6 +4893,13 @@ static int init_remote_call_internal(const char* process, bool useMigFilterBypas
     rc_excguard_sweep("init");
 
     uint64_t procAddr;
+    // Diagnostic only: [T] prefix bypasses the routine-[RC] log filter.
+    printf("[T] init_remote_call lookup=%s process=%s proc_self=%#llx "
+           "offsets t_tro=%#x tro_proc=%#x p_pid=%#x p_name=%#x\n",
+           g_RC_targetProcOverride ? "caller-override" : "proc_find_by_name",
+           process ?: "?", (unsigned long long)proc_self(),
+           off_thread_t_tro, off_thread_ro_tro_proc,
+           off_proc_p_pid, off_proc_p_name);
     if (g_RC_targetProcOverride) {
         procAddr = g_RC_targetProcOverride;
         g_RC_targetProcOverride = 0;
@@ -4901,6 +4908,9 @@ static int init_remote_call_internal(const char* process, bool useMigFilterBypas
     } else {
         procAddr = proc_find_by_name(process);
     }
+    printf("[T] init_remote_call proc=%#llx selfPid=%d selfProc=%#llx\n",
+           (unsigned long long)procAddr, (int)getpid(),
+           (unsigned long long)proc_find(getpid()));
     if (!procAddr || procAddr == (uint64_t)-1 || !is_kaddr_valid(procAddr + off_proc_p_pid)) {
         printf("[%s:%d] process not found or invalid: %s proc=%#llx\n",
                __FUNCTION__, __LINE__, process, procAddr);
@@ -4927,6 +4937,9 @@ static int init_remote_call_internal(const char* process, bool useMigFilterBypas
     }
     RC_DEBUG("[%s:%d] targetTask=%#llx selfTask=%#llx\n",
              __FUNCTION__, __LINE__, g_RC_taskAddr, selfTask);
+    printf("[T] init_remote_call targetPid=%u targetTask=%#llx selfTask=%#llx\n",
+           targetPid, (unsigned long long)g_RC_taskAddr,
+           (unsigned long long)selfTask);
 
     mach_port_t firstExceptionPort = create_exception_port();
     mach_port_t secondExceptionPort = create_exception_port();
@@ -5027,6 +5040,9 @@ static int init_remote_call_internal(const char* process, bool useMigFilterBypas
     }
     RC_DEBUG("[%s:%d] dummyThreadTro=%#llx\n",
              __FUNCTION__, __LINE__, dummyThreadTro);
+    printf("[T] init_remote_call dummyThread=%#llx dummyTro=%#llx\n",
+           (unsigned long long)dummyThreadAddr,
+           (unsigned long long)dummyThreadTro);
     mach_port_t threadSelf = mach_thread_self();
     uint64_t selfThreadAddr = task_get_ipc_port_kobject(selfTask, threadSelf);
     if (!is_kaddr_valid(selfThreadAddr)) {
